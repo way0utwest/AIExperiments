@@ -2,21 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Volleyball Match Stats</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #eef1f6; color: #1d2430; }
+  body { margin: 0; padding: 12px; padding-top: 56px; /* extra room so the iPad status bar/browser chrome doesn't cover the score buttons */ font-family: system-ui, sans-serif; background: #eef1f6; color: #1d2430; }
   h1 { margin: 0 0 8px; font-size: 1.3rem; }
-  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
   .header h1 { margin: 0; }
-  .score { display: flex; gap: 6px; align-items: stretch; }
-  .score button { border: 0; border-radius: 8px; cursor: pointer; color: #fff; font-weight: 700; padding: 6px 14px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
-  .score .lbl { font-size: .75rem; font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .score .pts { font-size: 1.6rem; }
+  .toolbar .score { display: flex; gap: 6px; align-items: stretch; }
+  .toolbar .score button { border: 0; border-radius: 8px; cursor: pointer; color: #fff; font-weight: 700; padding: 6px 14px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .toolbar .score .lbl { font-size: .75rem; font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar .score .pts { font-size: 1.6rem; }
   #scoreUs { background: #2563eb; } #scoreThem { background: #b45309; }
-  .score .undo-pt { background: #fff; color: #1d2430; border: 1px solid #bcc3d0; font-size: .95rem; }
-  .score .undo-pt:disabled { opacity: .4; cursor: default; }
+  .toolbar .score .undo-pt { background: #fff; color: #1d2430; border: 1px solid #bcc3d0; font-size: .95rem; }
+  .toolbar .score .undo-pt:disabled { opacity: .4; cursor: default; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
   .toolbar input[type=date], .toolbar input[type=time], .toolbar input[type=text] { padding: 6px; font-size: 1rem; border: 1px solid #bcc3d0; border-radius: 6px; }
   .toolbar button { padding: 8px 14px; font-size: 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
@@ -31,8 +31,8 @@
   .btns { display: flex; gap: 4px; flex: 1; }
   .btns button { flex: 1; min-height: 40px; font-size: 1.05rem; font-weight: 700; border: 0; border-radius: 6px; background: #e8ecf3; color: #1d2430; cursor: pointer; }
   .btns button:active { filter: brightness(.85); }
-  .btns button.serve-toggle { font-size: 1rem; background: #2563eb; color: #fff; }
   .serve-btns button { background: #dbeafe; }
+  .serve-btns button.ace { background: #bbf7d0; }
   .r0 { background: #fecaca !important; } .r1 { background: #fed7aa !important; } .r2 { background: #fef08a !important; } .r3 { background: #bbf7d0 !important; }
   .bK { background: #bbf7d0 !important; } .bE, .bDE { background: #fecaca !important; } .bA, .bD { background: #dbeafe !important; }
   .extras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 6px; }
@@ -47,16 +47,16 @@
 </head>
 <body>
 <div class="header">
-  <h1><span id="teamName"></span> Volleyball Match Stats</h1>
+  <h1><input type="text" id="teamName" placeholder="Team name" aria-label="Team name" style="font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed currentColor;width:9em;text-align:right"> Volleyball Match Stats</h1>
+</div>
+<div class="toolbar">
+  <input type="text" id="event" placeholder="Event name">
+  <input type="text" id="opponent" placeholder="Opponent / match">
   <div class="score">
     <button id="scoreUs" onclick="addPoint('us')"><span class="lbl" id="lblUs"></span><span class="pts" id="ptsUs">0</span></button>
     <button id="scoreThem" onclick="addPoint('them')"><span class="lbl" id="lblThem"></span><span class="pts" id="ptsThem">0</span></button>
     <button class="undo-pt" id="undoPt" onclick="undoPoint()">↶ Undo</button>
   </div>
-</div>
-<div class="toolbar">
-  <input type="text" id="event" placeholder="Event name">
-  <input type="text" id="opponent" placeholder="Opponent / match">
   <input type="date" id="date">
   <input type="time" id="time">
   <input type="number" id="setNum" min="1" placeholder="Set #" style="width:80px">
@@ -67,11 +67,13 @@
 
 <script>
 // ===== EDIT ME: team setup =====
-const TEAM_NAME = '14 Black';
+const DEFAULT_TEAM_NAME = '14 Black';  // starting value; editable on the page (saved in the browser)
+let TEAM_NAME = DEFAULT_TEAM_NAME;
+try { TEAM_NAME = localStorage.getItem('volleyballMatchStats:team') || DEFAULT_TEAM_NAME; } catch (e) {}
 const INITIAL_PLAYERS = [
   'Eliza', 'Amelia', 'Lulu', 'Hanifa', 'Kennedy', 'Sienna',
   'Gwen', 'Ryan', 'Ranya', 'Sabrina', 'Lila', 'Mila'
-];  // up to 12 names; any blank spots become "Player N"
+];  // up to 13 names; any blank spots become "Player N"
 // If you change this list, the saved roster is rebuilt from it (stats are cleared).
 // ===============================
 
@@ -84,7 +86,6 @@ document.getElementById('time').value = now.toTimeString().slice(0, 5);
 const EXTRAS = [['AS','Assist'], ['NET','Net'], ['BHE','BHE'], ['BA','BA'], ['BK','BK'], ['BE','BE']];
 // Undo removes the last logged event. Everything is derived from the log.
 let players = [];
-let serveOpen = null; // player id whose serve buttons are expanded
 
 const ROSTER_SIG = JSON.stringify(INITIAL_PLAYERS);
 function load() {
@@ -92,8 +93,8 @@ function load() {
     // Reuse saved stats only if the INITIAL_PLAYERS list hasn't been edited since
     if (localStorage.getItem(KEY + ':roster') === ROSTER_SIG) players = JSON.parse(localStorage.getItem(KEY)) || [];
   } catch (e) { players = []; }
-  if (players.length !== 12) {
-    players = Array.from({length: 12}, (_, i) => ({ name: INITIAL_PLAYERS[i] || 'Player ' + (i + 1), log: [] }));
+  if (players.length !== 13) {
+    players = Array.from({length: 13}, (_, i) => ({ name: INITIAL_PLAYERS[i] || 'Player ' + (i + 1), log: [] }));
   }
 }
 function save() {
@@ -113,11 +114,11 @@ function stats(p) {
   return s;
 }
 const avg = (a, empty = '–') => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : empty;
-const hitPct = (s, empty = '–') => s.A ? ((s.K - s.E) / s.A).toFixed(3) : empty;
+// Total attempts = A + K + E; hitting % = (K - E) / total attempts
+const hitPct = (s, empty = '–') => { const n = s.A + s.K + s.E; return n ? ((s.K - s.E) / n).toFixed(3) : empty; };
 
-function add(id, ev) { players[id].log.push(ev); serveOpen = null; save(); render(); }
-function undo(id) { players[id].log.pop(); serveOpen = null; save(); render(); }
-function toggleServe(id) { serveOpen = serveOpen === id ? null : id; render(); }
+function add(id, ev) { players[id].log.push(ev); save(); render(); }
+function undo(id) { players[id].log.pop(); save(); render(); }
 
 function render() {
   const grid = document.getElementById('grid');
@@ -126,20 +127,20 @@ function render() {
     const s = stats(p);
     const card = document.createElement('div');
     card.className = 'card';
-    const serveHTML = serveOpen === id
-      ? `<div class="btns serve-btns">${[0,1,2,3,4].map(v => `<button onclick="add(${id},{t:'S',v:${v}})">${v}</button>`).join('')}</div>`
-      : `<div class="btns"><button class="serve-toggle" onclick="toggleServe(${id})">Server</button></div>`;
+    // Serve buttons 0-3, plus "A" (ace) which records a 4. Aces count toward the average.
+    const serveHTML = `<div class="btns serve-btns">${[0,1,2,3,4].map(v =>
+      `<button${v === 4 ? ' class="ace"' : ''} onclick="add(${id},{t:'S',v:${v}})">${v === 4 ? 'A' : v}</button>`).join('')}</div>`;
     card.innerHTML = `
       <input class="name" value="${p.name.replace(/"/g, '&quot;')}">
       <div class="quads">
         <div class="quad"><div class="qhead">Serve</div>${serveHTML}
-          <div class="qsum">${s.serves.length} · avg ${avg(s.serves)}</div></div>
+          <div class="qsum">${s.serves.length} - ${s.serves.filter(v => v === 4).length}A - ${avg(s.serves)} avg</div></div>
         <div class="quad"><div class="qhead">Serve receive</div>
           <div class="btns">${[0,1,2,3].map(v => `<button class="r${v}" onclick="add(${id},{t:'R',v:${v}})">${v}</button>`).join('')}</div>
           <div class="qsum">${s.recvs.length} · avg ${avg(s.recvs)}</div></div>
         <div class="quad"><div class="qhead">Attack</div>
           <div class="btns">${['A','K','E'].map(t => `<button class="b${t}" onclick="add(${id},{t:'${t}'})">${t}</button>`).join('')}</div>
-          <div class="qsum">A ${s.A} · K ${s.K} · E ${s.E} · ${hitPct(s)}</div></div>
+          <div class="qsum">A ${s.A} · K ${s.K} · E ${s.E} · Tot ${s.A + s.K + s.E} · ${hitPct(s)}</div></div>
         <div class="quad"><div class="qhead">Defense</div>
           <div class="btns">${['D','DE'].map(t => `<button class="b${t}" onclick="add(${id},{t:'${t}'})">${t}</button>`).join('')}</div>
           <div class="qsum">D ${s.D} · DE ${s.DE}</div></div>
@@ -172,7 +173,7 @@ function resetStats() {
   if (!confirm('Clear all stats and the score? Player names are kept.')) return;
   players.forEach(p => p.log = []);
   scoreLog = [];
-  serveOpen = null; save(); saveScore(); render();
+  save(); saveScore(); render();
 }
 
 function download(text, type, ext, name) {
@@ -202,7 +203,7 @@ function totalsFor(list) {
   return t;
 }
 const weighted = c => { const n = c.reduce((x, y) => x + y, 0); return n ? +(c.reduce((x, y, v) => x + v * y, 0) / n).toFixed(2) : 0; };
-const hitting = ([A, K, E]) => A ? +((K - E) / A).toFixed(3) : 0;
+const hitting = ([A, K, E]) => { const n = A + K + E; return n ? +((K - E) / n).toFixed(3) : 0; };
 function derived(t) {
   return { serveAverage: weighted(t.serveTotals), receiveAverage: weighted(t.receiveTotals), hittingPct: hitting(t.attackTotals) };
 }
@@ -220,7 +221,7 @@ function exportJSON() {
       score: { team: sc.us, opponent: sc.them, pointSequence: scoreLog },
       totals: { ...all, ...derived(all) },
       key: { serveTotals: 'counts of serve values 0-4', receiveTotals: 'counts of serve-receive ratings 0-3',
-             attackTotals: '[attempts, kills, errors]', defenseTotals: '[digs, dig errors]',
+             attackTotals: '[attempts, kills, errors]; total attempts = A+K+E; hittingPct = (K-E)/total attempts', defenseTotals: '[digs, dig errors]',
              otherTotals: '[Assist, Net, BHE, BA, BK, BE]' }
     },
     players: players.map(p => { const t = totalsFor(p.log); return { name: p.name, ...t, ...derived(t) }; })
@@ -233,8 +234,15 @@ function exportJSON() {
   download(JSON.stringify(data, null, 2), 'application/json', 'json', name);
 }
 
-document.getElementById('teamName').textContent = TEAM_NAME;
+const teamBox = document.getElementById('teamName');
+teamBox.value = TEAM_NAME;
 document.title = TEAM_NAME + ' Volleyball Match Stats';
+teamBox.oninput = () => {
+  TEAM_NAME = teamBox.value.trim() || DEFAULT_TEAM_NAME;
+  document.title = TEAM_NAME + ' Volleyball Match Stats';
+  try { localStorage.setItem(KEY + ':team', teamBox.value.trim()); } catch (e) {}
+  renderScore();
+};
 
 // Remember the set number between page loads
 const setBox = document.getElementById('setNum');

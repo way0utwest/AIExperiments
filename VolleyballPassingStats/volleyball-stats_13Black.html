@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Volleyball Stats Tracker</title>
@@ -414,13 +414,18 @@
         // Player data structure
         let players = [];
 
-        // Initialize 12 players (4 rows x 3 columns)
+        // Initialize 13 players (3 columns; the 13th sits alone in the lower left)
+        const PLAYER_COUNT = 13;
         function initializePlayers() {
             const savedPlayers = localStorage.getItem('volleyballPlayers');
             if (savedPlayers) {
                 players = JSON.parse(savedPlayers);
+                // Add any missing players (e.g. data saved when there were only 12)
+                for (let i = players.length; i < PLAYER_COUNT; i++) {
+                    players.push({ id: i, name: `Player ${i + 1}`, attempts: 0, totalScore: 0, ratings: [] });
+                }
             } else {
-                players = Array.from({ length: 12 }, (_, i) => ({
+                players = Array.from({ length: PLAYER_COUNT }, (_, i) => ({
                     id: i,
                     name: `Player ${i + 1}`,
                     attempts: 0,
@@ -557,6 +562,14 @@
             }
         }
 
+        // Base name of this page's file (e.g. "14black"), used to name exports. Follows renames.
+        function getBaseName(fallback) {
+            try {
+                const f = decodeURIComponent(location.pathname.split('/').pop() || '');
+                return f.replace(/\.[^.]*$/, '') || fallback;
+            } catch (e) { return fallback; }
+        }
+
         function saveToFile() {
             const date = document.getElementById('sessionDate').value;
             const goal = document.getElementById('sessionGoal').value;
@@ -586,7 +599,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `volleyball-stats-${timestamp}.txt`;
+            a.download = `${getBaseName("volleyball-stats")}-${timestamp}.txt`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -613,7 +626,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `volleyball-stats-${timestamp}.csv`;
+            a.download = `${getBaseName("volleyball-stats")}-${timestamp}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -676,7 +689,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `volleyball-stats-${timestamp}.json`;
+            a.download = `${getBaseName("volleyball-stats")}-${timestamp}.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
